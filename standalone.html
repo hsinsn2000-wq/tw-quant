@@ -19,7 +19,7 @@
   --up: #C82B21; --up-soft: #FBE8E6;
   --down: #0E7550; --down-soft: #E1F2EA;
   --warn: #8F5808; --warn-soft: #FAEFD9;
-  --c1: #B8820E; --c2: #2B6BD6; --c3: #8648C4;
+  --c1: #B8820E; --c2: #2B6BD6; --c3: #8648C4; --c4: #0E9AA7;
   --font-ui: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --font-num: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --r: 8px;
@@ -32,7 +32,7 @@
     --up: #F2675D; --up-soft: #3A1C1E;
     --down: #3DC08B; --down-soft: #12312A;
     --warn: #E2A94B; --warn-soft: #38290F;
-    --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA;
+    --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9;
     color-scheme: dark;
   }
 }
@@ -43,7 +43,7 @@
   --up: #F2675D; --up-soft: #3A1C1E;
   --down: #3DC08B; --down-soft: #12312A;
   --warn: #E2A94B; --warn-soft: #38290F;
-  --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA;
+  --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9;
   color-scheme: dark;
 }
 
@@ -150,7 +150,7 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 .tg.on { color: var(--ink); border-color: var(--muted); }
 .tg i { width: 14px; height: 3px; border-radius: 2px; background: var(--muted); opacity: .4; }
 .tg.on i { opacity: 1; }
-.tg .c1 { background: var(--c1); } .tg .c2 { background: var(--c2); } .tg .c3 { background: var(--c3); } .tg .cb { background: var(--muted); }
+.tg .c1 { background: var(--c1); } .tg .c2 { background: var(--c2); } .tg .c3 { background: var(--c3); } .tg .c4 { background: var(--c4); } .tg .cb { background: var(--muted); }
 .ro { font: 12px/1.6 var(--font-num); color: var(--muted); min-height: 3.2em; margin-bottom: 4px; }
 .ro b { color: var(--ink); font-weight: 600; }
 .panels { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 0; }
@@ -165,7 +165,7 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 .pn .k-dn { stroke: var(--down); fill: var(--down); }
 .pn .vb { opacity: .6; stroke: none; }
 .pn .ln { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
-.pn .l-ma5 { stroke: var(--c1); } .pn .l-ma20 { stroke: var(--c2); } .pn .l-ma60 { stroke: var(--c3); }
+.pn .l-ma5 { stroke: var(--c1); } .pn .l-ma10 { stroke: var(--c4); } .pn .l-ma20 { stroke: var(--c2); } .pn .l-ma60 { stroke: var(--c3); }
 .pn .l-px { stroke: var(--ink); }
 .pn .l-bb { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .pn .bbfill { fill: var(--accent); opacity: .08; stroke: none; }
@@ -395,7 +395,7 @@ td.lab { font-family: var(--font-ui); }
     const an = {
       k: kd.k, d: kd.d, j: kd.j,
       c,
-      ma5: sma(c, 5), ma20: sma(c, 20), ma60: sma(c, 60),
+      ma5: sma(c, 5), ma10: sma(c, 10), ma20: sma(c, 20), ma60: sma(c, 60),
       rsi: rsi(c, 14),
       dif: m.dif, dea: m.dea, hist: m.hist,
       bbMid: bb.mid, bbUp: bb.up, bbLo: bb.lo
@@ -667,7 +667,7 @@ td.lab { font-family: var(--font-ui); }
   /* ---------- 狀態 ---------- */
   const S = {
     code: null, data: null, an: null, st: null, status: 'idle', err: '', token: 0, live: null,
-    tab: 'overview', range: 122, off: 0, ctype: 'k', tf: 'D', intra: null, ov: { ma5: true, ma20: true, ma60: false, bb: false },
+    tab: 'overview', range: 122, off: 0, ctype: 'k', tf: 'D', intra: null, ov: { ma5: true, ma10: true, ma20: true, ma60: false, bb: false },
     bt: { strat: 'sma', fast: 5, slow: 20, lo: 30, hi: 70, n: 9, kmax: 100, fee: 0.1425, tax: 0.3 }
   };
   let CH = null;
@@ -956,7 +956,7 @@ td.lab { font-family: var(--font-ui); }
         ${API_BASE !== null ? `<div class="seg" role="group" aria-label="K線週期">${[['D', '日'], ['30', '30分'], ['15', '15分'], ['5', '5分'], ['1', '1分']].map(([v, t]) => `<button type="button" class="${S.tf === v ? 'on' : ''}" data-act="tf" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         ${S.tf === 'D' ? `<div class="seg" role="group" aria-label="期間">${rg.map(([v, t]) => `<button type="button" class="${S.range === v ? 'on' : ''}" data-act="range" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         <div class="seg" role="group" aria-label="圖形">${[['k', 'K線'], ['l', '折線']].map(([v, t]) => `<button type="button" class="${S.ctype === v ? 'on' : ''}" data-act="ctype" data-v="${v}">${t}</button>`).join('')}</div>
-        ${tg('ma5', 'MA5', 'c1')}${tg('ma20', 'MA20', 'c2')}${tg('ma60', 'MA60', 'c3')}${tg('bb', '布林', 'cb')}
+        ${tg('ma5', 'MA5', 'c1')}${tg('ma10', 'MA10', 'c4')}${tg('ma20', 'MA20', 'c2')}${tg('ma60', 'MA60', 'c3')}${tg('bb', '布林', 'cb')}
       </div>
       ${S.tf !== 'D' ? `<p class="note" id="intraMsg" role="status">${S.intra && S.intra.tf === S.tf && S.intra.err ? '分鐘資料載入失敗:' + esc(S.intra.err) : S.intra && S.intra.tf === S.tf && S.intra.bars ? '分鐘 K 資料來自 Yahoo 財經,可能延遲數分鐘;共 ' + S.intra.bars.length + ' 根。' : '載入分鐘資料中…'}</p>` : ''}
       <div class="ro" id="ro"></div>
@@ -979,7 +979,7 @@ td.lab { font-family: var(--font-ui); }
     for (let k = 0; k < n; k++) { const b = bars[s + k]; if (b.l < lo) lo = b.l; if (b.h > hi) hi = b.h; }
     const extra = [];
     if (S.ov.bb) extra.push(an.bbUp, an.bbLo);
-    ['ma5', 'ma20', 'ma60'].forEach(k => { if (S.ov[k]) extra.push(an[k]); });
+    ['ma5', 'ma10', 'ma20', 'ma60'].forEach(k => { if (S.ov[k]) extra.push(an[k]); });
     if (extra.length) { const [a, b] = rangeOf(extra, s, n); if (a < lo) lo = a; if (b > hi) hi = b; }
     const pad = (hi - lo) * 0.05 || 1; lo -= pad; hi += pad;
 
@@ -1002,7 +1002,7 @@ td.lab { font-family: var(--font-ui); }
       }
       return o;
     }); else L.push(lineLayer(an.c, s, n, 'l-px'));
-    ['ma5', 'ma20', 'ma60'].forEach(k => { if (S.ov[k]) L.push(lineLayer(an[k], s, n, 'l-' + k)); });
+    ['ma5', 'ma10', 'ma20', 'ma60'].forEach(k => { if (S.ov[k]) L.push(lineLayer(an[k], s, n, 'l-' + k)); });
     L.push(ctx => {
       const lc = bars[N - 1].c, yy = ctx.y(lc);
       return `<line class="lastl" x1="${ctx.padL}" x2="${ctx.right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/><rect class="tagbg" x="${ctx.right + 2}" y="${(yy - 7).toFixed(1)}" width="46" height="14" rx="2"/><text class="tagtx" x="${ctx.right + 6}" y="${(yy + 3.5).toFixed(1)}">${axPrice(lc)}</text>`;
@@ -1064,7 +1064,7 @@ td.lab { font-family: var(--font-ui); }
       const b = bars[i], p = bars[i - 1], chg = p ? b.c - p.c : 0;
       const v = (x, d) => (x == null ? '–' : fmt(x, d === undefined ? 2 : d));
       ro.innerHTML = `<b>${b.d}</b> 開 ${fmt(b.o)} 高 ${fmt(b.h)} 低 ${fmt(b.l)} 收 <b class="${cls(chg)}">${fmt(b.c)}</b> 量 ${fmtLots(b.v)} 張<br>` +
-        `<span style="color:var(--c1)">MA5</span> ${v(an.ma5[i])} <span style="color:var(--c2)">MA20</span> ${v(an.ma20[i])} <span style="color:var(--c3)">MA60</span> ${v(an.ma60[i])} · RSI ${v(an.rsi[i], 1)}<br>` +
+        `<span style="color:var(--c1)">MA5</span> ${v(an.ma5[i])} <span style="color:var(--c4)">MA10</span> ${v(an.ma10[i])} <span style="color:var(--c2)">MA20</span> ${v(an.ma20[i])} <span style="color:var(--c3)">MA60</span> ${v(an.ma60[i])} · RSI ${v(an.rsi[i], 1)}<br>` +
         `KDJ ${v(an.k[i], 1)}/${v(an.d[i], 1)}/${v(an.j[i], 1)} · MACD ${v(an.dif[i])}/${v(an.dea[i])}`;
     };
     const setCursor = k => {
@@ -1349,7 +1349,7 @@ td.lab { font-family: var(--font-ui); }
       <p class="note">點一下或左右滑動圖表可查看當日數值。要縮放或平移,請到「圖表」分頁。</p></div>`;
     const box = document.getElementById('shCharts');
     const W = Math.max(280, Math.floor(box.clientWidth) || 320), dates = bars.slice(s).map(b => b.d);
-    const ma = key === 'trend' ? ['ma5', 'ma20', 'ma60'] : key === 'boll' ? [] : ['ma20'];
+    const ma = key === 'trend' ? ['ma5', 'ma10', 'ma20', 'ma60'] : key === 'boll' ? [] : ['ma20'];
     // 價格(K 線 + 依指標疊加)
     let lo = Infinity, hi = -Infinity;
     for (let k = 0; k < n; k++) { const b = bars[s + k]; if (b.l < lo) lo = b.l; if (b.h > hi) hi = b.h; }
@@ -1405,7 +1405,7 @@ td.lab { font-family: var(--font-ui); }
         for (let k = 0; k < n; k++) { const b = bars[s + k], y0 = ctx.y(b.v); o += `<rect class="vb ${b.c >= b.o ? 'k-up' : 'k-dn'}" x="${(ctx.x(k) - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, ctx.bottom - y0).toFixed(1)}"/>`; }
         return o;
       }] });
-      ro = i => `<span style="color:var(--c1)">MA5</span> ${v2(an.ma5[i])} <span style="color:var(--c2)">MA20</span> ${v2(an.ma20[i])} <span style="color:var(--c3)">MA60</span> ${v2(an.ma60[i])} · 量 ${fmtLots(bars[i].v)} 張`;
+      ro = i => `<span style="color:var(--c1)">MA5</span> ${v2(an.ma5[i])} <span style="color:var(--c4)">MA10</span> ${v2(an.ma10[i])} <span style="color:var(--c2)">MA20</span> ${v2(an.ma20[i])} <span style="color:var(--c3)">MA60</span> ${v2(an.ma60[i])} · 量 ${fmtLots(bars[i].v)} 張`;
     }
     box.innerHTML = pPrice.svg + pInd.svg;
     const roEl = document.getElementById('shRo');
