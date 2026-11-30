@@ -19,7 +19,7 @@
   --up: #C82B21; --up-soft: #FBE8E6;
   --down: #0E7550; --down-soft: #E1F2EA;
   --warn: #8F5808; --warn-soft: #FAEFD9;
-  --c1: #B8820E; --c2: #2B6BD6; --c3: #8648C4; --c4: #0E9AA7;
+  --c1: #B8820E; --c2: #2B6BD6; --c3: #8648C4; --c4: #0E9AA7; --tlr: #D6336C; --tls: #0CA678;
   --font-ui: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --font-num: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --r: 8px;
@@ -32,7 +32,7 @@
     --up: #F2675D; --up-soft: #3A1C1E;
     --down: #3DC08B; --down-soft: #12312A;
     --warn: #E2A94B; --warn-soft: #38290F;
-    --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9;
+    --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --tlr: #FF8DB5; --tls: #3DDBB0;
     color-scheme: dark;
   }
 }
@@ -43,7 +43,7 @@
   --up: #F2675D; --up-soft: #3A1C1E;
   --down: #3DC08B; --down-soft: #12312A;
   --warn: #E2A94B; --warn-soft: #38290F;
-  --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9;
+  --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --tlr: #FF8DB5; --tls: #3DDBB0;
   color-scheme: dark;
 }
 
@@ -150,7 +150,7 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 .tg.on { color: var(--ink); border-color: var(--muted); }
 .tg i { width: 14px; height: 3px; border-radius: 2px; background: var(--muted); opacity: .4; }
 .tg.on i { opacity: 1; }
-.tg .c1 { background: var(--c1); } .tg .c2 { background: var(--c2); } .tg .c3 { background: var(--c3); } .tg .c4 { background: var(--c4); } .tg .cr { background: var(--accent); } .tg .ck { background: var(--c1); } .tg .cm { background: var(--c2); } .tg .cb { background: var(--muted); }
+.tg .c1 { background: var(--c1); } .tg .c2 { background: var(--c2); } .tg .c3 { background: var(--c3); } .tg .c4 { background: var(--c4); } .tg .ct { background: linear-gradient(90deg, var(--tlr) 50%, var(--tls) 50%); } .tg .cr { background: var(--accent); } .tg .ck { background: var(--c1); } .tg .cm { background: var(--c2); } .tg .cb { background: var(--muted); }
 .ro { font: 12px/1.6 var(--font-num); color: var(--muted); min-height: 3.2em; margin-bottom: 4px; }
 .ro b { color: var(--ink); font-weight: 600; }
 .panels { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 0; }
@@ -165,6 +165,9 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 .pn .k-dn { stroke: var(--down); fill: var(--down); }
 .pn .vb { opacity: .6; stroke: none; }
 .pn .ln { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
+.pn .tl { stroke-width: 1.8; stroke-dasharray: 7 4; fill: none; } .pn .tl-d { stroke: var(--tlr); } .pn .tl-u { stroke: var(--tls); }
+.pn .tldot { stroke: none; } .pn .tldot.tl-d { fill: var(--tlr); } .pn .tldot.tl-u { fill: var(--tls); }
+.pn .tltx { font: 700 10px var(--font-num); stroke: none; } .pn .tltx.tl-d { fill: var(--tlr); } .pn .tltx.tl-u { fill: var(--tls); }
 .pn .l-ma5 { stroke: var(--c1); } .pn .l-ma10 { stroke: var(--c4); } .pn .l-ma20 { stroke: var(--c2); } .pn .l-ma60 { stroke: var(--c3); }
 .pn .l-px { stroke: var(--ink); }
 .pn .l-bb { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
@@ -513,7 +516,53 @@ td.lab { font-family: var(--font-ui); }
     return { s0, dates: bars.slice(s0).map(b => b.d), eqS, eqB, trades, S, B };
   }
 
-  const api = { TDAYS, sma, ema, rsi, macd, bollinger, kdj, drawdown, signals, analyze, stats, backtest };
+  // 自動趨勢線:在 bars[s..e] 內找轉折高/低點,畫「下降壓力線」與「上升支撐線」。
+  // 轉折點 = 左右各 w 根內的最高(低)點。壓力線連兩個遞降的轉折高點,且其後(到 e 為止)沒有 K 棒高點明顯穿越;
+  // 支撐線連兩個遞升的轉折低點,且其後沒有低點明顯跌破。符合的多組中取跨度最長、其次碰觸點最多者。
+  // 找不到未被突破的線時,退而求其次只要求兩點之間不被穿越,並標記 broken。
+  function trendlines(bars, s, e, opt) {
+    s = Math.max(0, s | 0); e = Math.min(bars.length - 1, e == null ? bars.length - 1 : e | 0);
+    const n = e - s + 1;
+    if (n < 15) return { down: null, up: null };
+    const w = opt && opt.w ? opt.w : Math.max(2, Math.min(8, Math.round(n / 30))), tol = opt && opt.tol != null ? opt.tol : 0.003;
+    const hiP = [], loP = [];
+    for (let i = s + w; i <= e - w; i++) {
+      let isH = true, isL = true;
+      for (let k = i - w; k <= i + w; k++) {
+        if (k === i) continue;
+        if (bars[k].h > bars[i].h) isH = false;
+        if (bars[k].l < bars[i].l) isL = false;
+        if (!isH && !isL) break;
+      }
+      if (isH) hiP.push(i);
+      if (isL) loP.push(i);
+    }
+    function best(pts, val, dir) { // dir=-1 壓力(找高點、斜率<0),+1 支撐(找低點、斜率>0)
+      let out = null;
+      for (const strict of [true, false]) {
+        for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) {
+          const i = pts[a], j = pts[b], sl = (val(j) - val(i)) / (j - i);
+          if (dir * sl <= 0) continue;
+          const to = strict ? e : j;
+          let ok = true, touch = 0;
+          for (let k = i; k <= to; k++) {
+            const y = val(i) + sl * (k - i);
+            if (dir < 0 ? bars[k].h > y * (1 + tol) : bars[k].l < y * (1 - tol)) { ok = false; break; }
+          }
+          if (!ok) continue;
+          for (const p of pts) if (p >= i && p <= to && Math.abs(val(p) - (val(i) + sl * (p - i))) <= val(i) * tol) touch++;
+          const score = (j - i) * 1000 + touch;
+          if (!out || score > out.score) out = { i, j, slope: sl, y1: val(i), y2: val(i) + sl * (e - i), score, broken: !strict, touches: touch };
+        }
+        if (out) break;
+      }
+      if (out) delete out.score;
+      return out;
+    }
+    return { down: best(hiP, i => bars[i].h, -1), up: best(loP, i => bars[i].l, 1), w };
+  }
+
+  const api = { trendlines, TDAYS, sma, ema, rsi, macd, bollinger, kdj, drawdown, signals, analyze, stats, backtest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Quant = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -667,7 +716,7 @@ td.lab { font-family: var(--font-ui); }
   /* ---------- 狀態 ---------- */
   const S = {
     code: null, data: null, an: null, st: null, status: 'idle', err: '', token: 0, live: null,
-    tab: 'overview', range: 122, off: 0, ctype: 'k', tf: 'D', intra: null, ov: { ma5: true, ma10: true, ma20: true, ma60: false, bb: false, rsi: true, kdj: true, macd: true },
+    tab: 'overview', range: 122, off: 0, ctype: 'k', tf: 'D', intra: null, ov: { ma5: true, ma10: true, ma20: true, ma60: false, bb: false, rsi: true, kdj: true, macd: true, tl: false },
     bt: { strat: 'sma', fast: 5, slow: 20, lo: 30, hi: 70, n: 9, kmax: 100, fee: 0.1425, tax: 0.3 }
   };
   let CH = null;
@@ -965,10 +1014,11 @@ td.lab { font-family: var(--font-ui); }
         ${API_BASE !== null ? `<div class="seg" role="group" aria-label="K線週期">${[['D', '日'], ['30', '30分'], ['15', '15分'], ['5', '5分'], ['1', '1分']].map(([v, t]) => `<button type="button" class="${S.tf === v ? 'on' : ''}" data-act="tf" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         ${S.tf === 'D' ? `<div class="seg" role="group" aria-label="期間">${rg.map(([v, t]) => `<button type="button" class="${S.range === v ? 'on' : ''}" data-act="range" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         <div class="seg" role="group" aria-label="圖形">${[['k', 'K線'], ['l', '折線']].map(([v, t]) => `<button type="button" class="${S.ctype === v ? 'on' : ''}" data-act="ctype" data-v="${v}">${t}</button>`).join('')}</div>
-        ${tg('ma5', 'MA5', 'c1')}${tg('ma10', 'MA10', 'c4')}${tg('ma20', 'MA20', 'c2')}${tg('ma60', 'MA60', 'c3')}${tg('bb', '布林', 'cb')}${tg('rsi', 'RSI', 'cr')}${tg('kdj', 'KDJ', 'ck')}${tg('macd', 'MACD', 'cm')}
+        ${tg('ma5', 'MA5', 'c1')}${tg('ma10', 'MA10', 'c4')}${tg('ma20', 'MA20', 'c2')}${tg('ma60', 'MA60', 'c3')}${tg('bb', '布林', 'cb')}${tg('tl', '趨勢線', 'ct')}${tg('rsi', 'RSI', 'cr')}${tg('kdj', 'KDJ', 'ck')}${tg('macd', 'MACD', 'cm')}
       </div>
       ${S.tf !== 'D' ? `<p class="note" id="intraMsg" role="status">${S.intra && S.intra.tf === S.tf && S.intra.err ? '分鐘資料載入失敗:' + esc(S.intra.err) : S.intra && S.intra.tf === S.tf && S.intra.bars ? '分鐘 K 資料來自 Yahoo 財經,可能延遲數分鐘;共 ' + S.intra.bars.length + ' 根。' : '載入分鐘資料中…'}</p>` : ''}
       <div class="ro" id="ro"></div>
+      <p class="note" id="tlMsg" role="status" ${S.ov.tl ? '' : 'hidden'}></p>
       <div class="panels"><div class="chart" id="charts"></div></div>
       <p class="note">紅色代表收盤高於開盤(上漲),綠色代表下跌。<b>雙指開合</b>(電腦用滾輪)縮放,<b>單指左右拖曳</b>平移,<b>點一下</b>查看當日數值。<button type="button" class="link" data-act="reset">重設視圖</button></p>
     </section>`;
@@ -990,6 +1040,8 @@ td.lab { font-family: var(--font-ui); }
     if (S.ov.bb) extra.push(an.bbUp, an.bbLo);
     ['ma5', 'ma10', 'ma20', 'ma60'].forEach(k => { if (S.ov[k]) extra.push(an[k]); });
     if (extra.length) { const [a, b] = rangeOf(extra, s, n); if (a < lo) lo = a; if (b > hi) hi = b; }
+    const TL = S.ov.tl ? Q.trendlines(bars, s, s + n - 1) : null;
+    if (TL) [TL.down, TL.up].forEach(l => { if (l) { lo = Math.min(lo, l.y1, l.y2); hi = Math.max(hi, l.y1, l.y2); } });
     const pad = (hi - lo) * 0.05 || 1; lo -= pad; hi += pad;
 
     const useCandle = S.ctype !== 'l';
@@ -1012,6 +1064,17 @@ td.lab { font-family: var(--font-ui); }
       return o;
     }); else L.push(lineLayer(an.c, s, n, 'l-px'));
     ['ma5', 'ma10', 'ma20', 'ma60'].forEach(k => { if (S.ov[k]) L.push(lineLayer(an[k], s, n, 'l-' + k)); });
+    if (TL) L.push(ctx => {
+      let o = '';
+      [[TL.down, 'tl-d', '壓力'], [TL.up, 'tl-u', '支撐']].forEach(([l, c, nm]) => {
+        if (!l) return;
+        const x1 = ctx.x(l.i - s), x2 = ctx.x(n - 1), yb = ctx.y(l.y1), ye = ctx.y(l.y2);
+        o += `<line class="tl ${c}" x1="${x1.toFixed(1)}" y1="${yb.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${ye.toFixed(1)}"/>`;
+        o += `<circle class="tldot ${c}" cx="${x1.toFixed(1)}" cy="${yb.toFixed(1)}" r="3"/><circle class="tldot ${c}" cx="${ctx.x(l.j - s).toFixed(1)}" cy="${ctx.y(l.y1 + l.slope * (l.j - l.i)).toFixed(1)}" r="3"/>`;
+        o += `<text class="tltx ${c}" x="${(x1 + 4).toFixed(1)}" y="${(yb + (c === 'tl-d' ? -6 : 13)).toFixed(1)}">${nm}${l.broken ? '(已被突破)' : ''}</text>`;
+      });
+      return o;
+    });
     L.push(ctx => {
       const lc = bars[N - 1].c, yy = ctx.y(lc);
       return `<line class="lastl" x1="${ctx.padL}" x2="${ctx.right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/><rect class="tagbg" x="${ctx.right + 2}" y="${(yy - 7).toFixed(1)}" width="46" height="14" rx="2"/><text class="tagtx" x="${ctx.right + 6}" y="${(yy + 3.5).toFixed(1)}">${axPrice(lc)}</text>`;
@@ -1066,6 +1129,11 @@ td.lab { font-family: var(--font-ui); }
         }, lineLayer(an.dif, s, n, 'l-dif'), lineLayer(an.dea, s, n, 'l-dea')]
     });
 
+    const tlm = $('#tlMsg');
+    if (tlm && TL) {
+      const f = (l, nm) => l ? `${nm}:${l.broken ? '已被突破,' : ''}連 ${bars[l.i].d.slice(5)} 與 ${bars[l.j].d.slice(5)} 的${nm === '下降壓力線' ? '高' : '低'}點,延伸到最新一根約 ${fmt(l.y2)}` : `${nm}:這段範圍內找不到明確的線`;
+      tlm.innerHTML = f(TL.down, '下降壓力線') + '<br>' + f(TL.up, '上升支撐線') + '<br>依目前畫面範圍的高低轉折點自動計算,縮放或平移後會重算,僅供參考。';
+    }
     el.innerHTML = pPrice.svg + pVol.svg + (S.ov.rsi ? pRsi.svg : '') + (S.ov.kdj ? pKdj.svg : '') + (S.ov.macd ? pMacd.svg : '');
     CH = { N, start: s, n, x: pPrice.x, slot: pPrice.slot, padL: pPrice.padL };
 
