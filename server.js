@@ -135,8 +135,13 @@ async function fundamentals(code, market) {
 // 三大法人買賣超日報(T86),單位為「股」
 async function t86(dateISO) {
   const ymd = dateISO.replace(/-/g, '');
-  const j = await getJSON(`https://www.twse.com.tw/rwd/zh/fund/T86?date=${ymd}&selectType=ALL&response=json`, 12 * HOUR);
-  if (!j || j.stat !== 'OK' || !Array.isArray(j.data)) return null;
+  const url = `https://www.twse.com.tw/rwd/zh/fund/T86?date=${ymd}&selectType=ALL&response=json`;
+  const j = await getJSON(url, 12 * HOUR);
+  if (!j || j.stat !== 'OK' || !Array.isArray(j.data)) {
+    // 還沒公布(盤後 16:00 左右才有)或休市:只記 2 分鐘,公布後馬上能查到,不要把「沒資料」記 12 小時
+    const e = cache.get(url); if (e) e.t = Date.now() - 12 * HOUR + 2 * MIN;
+    return null;
+  }
   const f = j.fields;
   const idx = {
     foreign: fieldIndex(f, /^外陸資買賣超股數\(不含外資自營商\)$|^外資買賣超股數$/),

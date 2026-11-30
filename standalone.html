@@ -1388,7 +1388,8 @@ td.lab { font-family: var(--font-ui); }
         <div class="grid">${sc('外資', 'foreign')}${sc('投信', 'trust')}${sc('自營商', 'dealer')}${sc('三大法人合計', 'total')}</div></section>
         <section class="sec"><h2>每日買賣超(張)</h2><div class="panels"><div class="chart" id="instChart"></div></div>
         <div class="tbl" style="margin-top:10px"><table><thead><tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>合計</th></tr></thead><tbody>${body}</tbody></table></div>
-        <p class="note">紅色為買超,綠色為賣超。外資不含外資自營商;資料為證交所收盤後公布,僅涵蓋上市股票。</p></section>`;
+        <p class="note">紅色為買超,綠色為賣超。外資不含外資自營商;資料為證交所收盤後公布,僅涵蓋上市股票。</p>
+        ${(() => { const lb = d.bars[d.bars.length - 1].d, li = rows[rows.length - 1].d; return lb > li ? `<p class="note"><b>${esc(lb.slice(5))} 的三大法人資料還沒公布</b>(證交所通常在盤後 16:00 到 17:30 更新),目前最新是 ${esc(li.slice(5))}。晚一點重新查詢即可。</p>` : ''; })()}</section>`;
     } else {
       h += unavailable('三大法人買賣超', d.demo ? '示範資料沒有法人買賣超。' : API_BASE === null ? '三大法人資料需要後端提供。部署獨立網站版之後會自動顯示。' : '這檔沒有三大法人資料(櫃買股票目前未支援)。');
     }
