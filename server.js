@@ -285,71 +285,6 @@ async function apiIntraday(code, tf) {
   return [200, { code, tf, bars }];
 }
 
-// ETF 成分股:沒有交易所的統一公開接口,這裡讀財經網站(玩股網)「成分股」頁的 HTML 表格。
-// 版面一改就可能失效,所以解析寫得寬鬆:逐列找「代號 + 名稱 + 百分比」。
-const holdCache = new Map();
-function parseHoldings(html) {
-  const text = s => String(s).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-  const rows = [], seen = new Set();
-  for (const m of String(html).matchAll(/<tr[\s\S]*?<\/tr>/gi)) {
-    const cells = [...m[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(c => text(c[1])).filter(Boolean);
-    const iCode = cells.findIndex(c => /^\d{4,6}[A-Z]?$/.test(c));
-    if (iCode < 0) continue;
-    const pc = cells.slice(iCode + 1).filter(c => /^\d+(\.\d+)?\s*%$/.test(c));
-    const name = cells.slice(iCode + 1).find(c => !/^[-+\d.,%\s]+$/.test(c));
-    if (!pc.length || !name || seen.has(cells[iCode])) continue;
-    seen.add(cells[iCode]);
-    rows.push({ code: cells[iCode], name, w: parseFloat(pc[0]) });
-  }
-  return rows;
-}
-async function apiHoldings(code) {
-  if (!/^00\d{2,4}[A-Z]?$/.test(code)) return [200, { code, rows: [], note: '這不是 ETF' }];
-  const hit = holdCache.get(code);
-  if (hit && Date.now() - hit.t < 6 * HOUR) return [200, hit.v];
-  const html = await throttled(async () => {
-    const r = await fetch(`https://www.wantgoo.com/stock/etf/${code.toLowerCase()}/constituent`, { headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15', 'accept-language': 'zh-TW,zh;q=0.9' }, signal: AbortSignal.timeout(15000) });
-    if (!r.ok) throw new Error('成分股來源回應 HTTP ' + r.status);
-    return r.text();
-  });
-  const rows = parseHoldings(html);
-  if (!rows.length) return [502, { error: '讀不到成分股表格(來源網站版面可能已改變)' }];
-  const dm = html.match(/(20\d{2})[\/-](\d{1,2})[\/-](\d{1,2})/);
-  const v = { code, rows, date: dm ? `${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}` : null, source: '玩股網' };
-  holdCache.set(code, { t: Date.now(), v });
-  return [200, v];
-}
-
-// ETF 即時預估淨值與折溢價:證交所 MIS 的 all_etf.txt(欄位 a 代號 b 名稱 e 成交價 f 預估淨值 g 預估折溢價% h 前一日淨值 i 日期 j 時間)。
-// 不確定外層結構,所以遞迴找出「同時有 a 與 f」的物件。
-function parseEtfNav(j, code) {
-  let found = null;
-  (function walk(x) {
-    if (found || x == null || typeof x !== 'object') return;
-    if (!Array.isArray(x) && String(x.a || '').trim().toUpperCase() === code && 'f' in x) { found = x; return; }
-    for (const k of Object.keys(x)) walk(x[k]);
-  })(j);
-  if (!found) return null;
-  const price = num(found.e), nav = num(found.f), prevNav = num(found.h);
-  let prem = num(found.g);
-  if (nav != null && nav > 0 && price != null && price > 0) prem = (price - nav) / nav * 100;
-  const d = String(found.i || '');
-  return { code, name: found.b || null, price, nav, prevNav, prem, date: /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : null, time: found.j || null, units: num(found.c), unitChange: num(found.d) };
-}
-const navCache = { t: 0, v: null };
-async function apiEtfNav(code) {
-  if (!/^00\d{2,4}[A-Z]?$/.test(code)) return [200, { code, nav: null, note: '這不是 ETF' }];
-  if (!navCache.v || Date.now() - navCache.t > 15000) {
-    const cookie = await misSession();
-    const r = await fetch('https://mis.twse.com.tw/stock/data/all_etf.txt?' + Date.now(), { headers: { 'user-agent': UA, referer: 'https://mis.twse.com.tw/stock/fibest.jsp', cookie }, signal: AbortSignal.timeout(15000) });
-    if (!r.ok) throw new Error('預估淨值來源回應 HTTP ' + r.status);
-    navCache.v = JSON.parse(await r.text()); navCache.t = Date.now();
-  }
-  const v = parseEtfNav(navCache.v, code);
-  if (!v) return [404, { error: '證交所預估淨值清單裡沒有這檔(可能不是 ETF,或尚未揭露)' }];
-  return [200, v];
-}
-
 // 同時支援兩種擺法:完整專案(dist/standalone.html)與只有 3 個檔案的精簡部署包(根目錄的 standalone.html)
 const DIST = [path.join(__dirname, 'standalone.html'), path.join(__dirname, 'dist', 'standalone.html')].find(p => fs.existsSync(p)) || path.join(__dirname, 'dist', 'standalone.html');
 const server = http.createServer(async (req, res) => {
@@ -360,10 +295,10 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(DIST));
     }
     if (u.pathname === '/healthz') return send(res, 200, { ok: true });
-    if (['/api/stock', '/api/inst', '/api/quote', '/api/intraday', '/api/holdings', '/api/etfnav'].includes(u.pathname)) {
+    if (['/api/stock', '/api/inst', '/api/quote', '/api/intraday'].includes(u.pathname)) {
       const code = String(u.searchParams.get('code') || '').toUpperCase();
       if (!validCode(code)) return send(res, 400, { error: '股票代號格式不正確' });
-      const [status, body] = u.pathname === '/api/stock' ? await apiStock(code) : u.pathname === '/api/inst' ? await apiInst(code) : u.pathname === '/api/intraday' ? await apiIntraday(code, +u.searchParams.get('tf')) : u.pathname === '/api/holdings' ? await apiHoldings(code) : u.pathname === '/api/etfnav' ? await apiEtfNav(code) : await apiQuote(code, u.searchParams.get('raw') === '1');
+      const [status, body] = u.pathname === '/api/stock' ? await apiStock(code) : u.pathname === '/api/inst' ? await apiInst(code) : u.pathname === '/api/intraday' ? await apiIntraday(code, +u.searchParams.get('tf')) : await apiQuote(code, u.searchParams.get('raw') === '1');
       return send(res, status, body);
     }
     send(res, 404, { error: 'not found' });
@@ -376,4 +311,4 @@ if (require.main === module) {
   if (!fs.existsSync(DIST)) { console.error('找不到 dist/standalone.html,請先執行 node build.js'); process.exit(1); }
   server.listen(PORT, () => console.log(`台股量化查詢 http://localhost:${PORT}/#2330`));
 }
-module.exports = { parseEtfNav, parseHoldings, parseYahooChart, parseMis, fillPrice, parseTwseDay, parseTpexDay, rocToISO, rocCompactToISO, num, monthsBack };
+module.exports = { parseYahooChart, parseMis, fillPrice, parseTwseDay, parseTpexDay, rocToISO, rocCompactToISO, num, monthsBack };

@@ -172,7 +172,6 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 .params { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 10px; }
 .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
 .field input { width: 96px; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font: 500 15px var(--font-num); }
-.hw { position: relative; min-width: 110px; text-align: right; } .hw .hb { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--accent); opacity: .16; border-radius: 2px; } .hw b { position: relative; font-weight: 600; }
 .tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 table { border-collapse: collapse; width: 100%; font: 13px var(--font-num); font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 9px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
@@ -701,7 +700,7 @@ td.lab { font-family: var(--font-ui); }
         const q = await r.json();
         if (token !== S.token) return;
         if (!r.ok || q.error) throw new Error(q.error || 'HTTP ' + r.status);
-        applyQuote(q); loadNav();
+        applyQuote(q);
       } catch (e) {
         if (token !== S.token) return;
         S.live = { err: e.message }; refreshHero();
@@ -736,7 +735,7 @@ td.lab { font-family: var(--font-ui); }
     }
     render();
     if (S.status === 'ready' && API_BASE !== null && S.data.instState === 'loading') loadInst(code, token);
-    if (S.status === 'ready' && API_BASE !== null) { S.nav = null; loadNav(); startLive(code, token); }
+    if (S.status === 'ready' && API_BASE !== null) startLive(code, token);
   }
 
   async function loadIntra(tf) {
@@ -850,22 +849,8 @@ td.lab { font-family: var(--font-ui); }
     const sigCard = s => `<div class="card sig"><div class="sig-h"><span>${esc(s.name)}</span><span class="pill ${s.state}">${esc(s.text)}</span></div><div class="sig-d">${esc(s.detail)}</div></div>`;
     const stat = (k, v, c, sub) => `<div class="card stat"><div class="k">${k}</div><div class="v ${c || ''}">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
     const r = st.ret;
-    const navSec = (() => {
-      if (API_BASE === null || !/^00\d{2,4}[A-Z]?$/.test(S.code)) return '';
-      const N = S.nav && S.nav.code === S.code ? S.nav : null;
-      if (!N) return `<section class="sec"><h2>ETF 折溢價</h2><div class="empty"><p style="margin:0">讀取中…</p></div></section>`;
-      if (N.err) return `<section class="sec"><h2>ETF 折溢價</h2><div class="empty"><p style="margin:0">暫時讀不到預估淨值:${esc(N.err)}</p></div></section>`;
-      if (N.nav == null) return '';
-      const p = N.prem;
-      return `<section class="sec"><h2>ETF 折溢價</h2><div class="grid">
-        ${stat(p != null && p < 0 ? '折價' : '溢價', p == null ? '–' : (p > 0 ? '+' : '') + p.toFixed(2) + '%', p == null ? '' : cls(p), '(市價 − 預估淨值) ÷ 預估淨值')}
-        ${stat('預估淨值', fmt(N.nav, 2), '', '前一日淨值 ' + (N.prevNav == null ? '–' : fmt(N.prevNav, 2)))}
-        ${stat('成交價', N.price == null ? '–' : fmt(N.price, 2))}
-        ${stat('揭露時間', esc((N.date ? N.date.slice(5) + ' ' : '') + (N.time || '–')))}
-      </div><p class="note">預估淨值由投信於盤中揭露,透過證交所公開資訊取得,與實際收盤淨值會有差異。溢價代表市價高於淨值(買貴),折價代表低於淨值;價差大時要留意申購贖回機制是否正常。</p></section>`;
-    })();
     const short = data.bars.length < 250 ? '<p class="note">資料不足 250 筆,部分期間報酬無法計算,波動與回撤以現有資料估算。</p>' : '';
-    return navSec + `
+    return `
     <section class="sec"><h2>多空訊號</h2>
       <div class="tally"><span>偏多 <b class="up">${cnt('up')}</b></span><span>偏空 <b class="down">${cnt('down')}</b></span><span>中性或過熱 <b>${cnt('flat') + cnt('warn')}</b></span></div>
       <div class="sigs">${sg.map(sigCard).join('')}</div>
@@ -1216,46 +1201,11 @@ td.lab { font-family: var(--font-ui); }
   }
 
   /* ---------- 籌碼與基本面 ---------- */
-  function holdingsHtml() {
-    if (API_BASE === null || !/^00\d{2,4}[A-Z]?$/.test(S.code)) return '';
-    if (!S.hold || S.hold.code !== S.code) loadHold();
-    const H = S.hold;
-    if (H.loading) { return `<section class="sec"><h2>ETF 成分股與佔比</h2><div class="empty"><p style="margin:0">讀取中…</p></div></section>`; }
-    if (H.err) return `<section class="sec"><h2>ETF 成分股與佔比</h2><div class="empty"><p style="margin:0">暫時讀不到成分股:${esc(H.err)}</p></div></section>`;
-    if (!H.rows.length) return '';
-    const mx = Math.max(...H.rows.map(r => r.w)), top10 = H.rows.slice(0, 10).reduce((s, r) => s + r.w, 0), tot = H.rows.reduce((s, r) => s + r.w, 0);
-    const body = H.rows.map((r, i) => `<tr><td>${i + 1}</td><td><button type="button" class="link" data-act="open" data-v="${esc(r.code)}">${esc(r.code)}</button> ${esc(r.name)}</td><td class="hw"><span class="hb" style="width:${(r.w / mx * 100).toFixed(1)}%"></span><b>${r.w.toFixed(2)}%</b></td></tr>`).join('');
-    return `<section class="sec"><h2>ETF 成分股與佔比</h2>
-      <div class="grid"><div class="card stat"><div class="k">成分股數</div><div class="v">${H.rows.length}</div></div><div class="card stat"><div class="k">前 10 大合計</div><div class="v">${top10.toFixed(1)}%</div></div></div>
-      <div class="tbl" style="margin-top:10px"><table><thead><tr><th>#</th><th>成分股(點代號可查詢)</th><th>佔比</th></tr></thead><tbody>${body}</tbody></table></div>
-      <p class="note">資料來源:${esc(H.source || '財經網站')}${H.date ? ',資料日期 ' + esc(H.date) : ''};列出比例合計 ${tot.toFixed(1)}%,其餘可能為現金或期貨部位。成分股會隨投信調整,實際以投信公告為準。</p></section>`;
-  }
-  async function loadNav() {
-    const code = S.code, token = S.token;
-    if (API_BASE === null || !/^00\d{2,4}[A-Z]?$/.test(code)) return;
-    try {
-      const r = await fetch(API_BASE + '/api/etfnav?code=' + encodeURIComponent(code)); const j = await r.json();
-      if (!r.ok || j.error) throw new Error(j.error || 'HTTP ' + r.status);
-      S.nav = Object.assign({ code }, j);
-    } catch (e) { S.nav = { code, err: e.message }; }
-    if (token === S.token && S.tab === 'overview') renderBody();
-  }
-  async function loadHold() {
-    const code = S.code, token = S.token;
-    if (S.hold && S.hold.code === code && S.hold.loading) return;
-    S.hold = { code, loading: true, rows: [] };
-    try {
-      const r = await fetch(API_BASE + '/api/holdings?code=' + encodeURIComponent(code)); const j = await r.json();
-      if (!r.ok || j.error) throw new Error(j.error || 'HTTP ' + r.status);
-      S.hold = { code, rows: j.rows || [], date: j.date, source: j.source };
-    } catch (e) { S.hold = { code, rows: [], err: e.message }; }
-    if (token === S.token && S.tab === 'chip') renderBody();
-  }
   function viewChip() {
     const d = S.data;
     const unavailable = (t, msg) => `<section class="sec"><h2>${t}</h2><div class="empty"><p style="margin:0">${msg}</p></div></section>`;
     const stat = (k, v) => `<div class="card stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
-    let h = holdingsHtml();
+    let h = '';
     if (d.fundamental) {
       const f = d.fundamental;
       h += `<section class="sec"><h2>基本面</h2><div class="grid">${stat('本益比', f.pe == null ? '–' : fmt(f.pe, 2))}${stat('股價淨值比', f.pb == null ? '–' : fmt(f.pb, 2))}${stat('殖利率', f.dy == null ? '–' : fmt(f.dy, 2) + '%')}${stat('資料日期', esc(f.date || '–'))}</div>
