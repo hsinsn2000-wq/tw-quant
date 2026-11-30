@@ -288,36 +288,66 @@ async function apiIntraday(code, tf) {
 // ETF 成分股:沒有交易所的統一公開接口,這裡讀財經網站(玩股網)「成分股」頁的 HTML 表格。
 // 版面一改就可能失效,所以解析寫得寬鬆:逐列找「代號 + 名稱 + 百分比」。
 const holdCache = new Map();
+// 解析 HTML 表格列:一列需有「名稱」與「百分比」,代號有就取(沒有就之後用名稱對照)。
 function parseHoldings(html) {
   const text = s => String(s).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   const rows = [], seen = new Set();
   for (const m of String(html).matchAll(/<tr[\s\S]*?<\/tr>/gi)) {
     const cells = [...m[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(c => text(c[1])).filter(Boolean);
     const iCode = cells.findIndex(c => /^\d{4,6}[A-Z]?$/.test(c));
-    if (iCode < 0) continue;
-    const pc = cells.slice(iCode + 1).filter(c => /^\d+(\.\d+)?\s*%$/.test(c));
-    const name = cells.slice(iCode + 1).find(c => !/^[-+\d.,%\s]+$/.test(c));
-    if (!pc.length || !name || seen.has(cells[iCode])) continue;
-    seen.add(cells[iCode]);
-    rows.push({ code: cells[iCode], name, w: parseFloat(pc[0]) });
+    const rest = iCode >= 0 ? cells.slice(iCode + 1) : cells;
+    const pc = rest.filter(c => /^\d+(\.\d+)?\s*%$/.test(c) || /^\d{1,2}\.\d{1,4}$/.test(c));
+    const name = rest.find(c => !/^[-+\d.,%\s]+$/.test(c) && c.length <= 20 && !/比|名稱|代號|股數|金額|合計|總計|小計|現金|其他|淨值/.test(c));
+    if (!pc.length || !name) continue;
+    const w = parseFloat(pc[0]);
+    if (!(w > 0 && w <= 100)) continue;
+    const key = iCode >= 0 ? cells[iCode] : name;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push(iCode >= 0 ? { code: cells[iCode], name, w } : { name, w });
   }
   return rows;
 }
-async function apiHoldings(code) {
+// 無代號的來源:用證交所上市公司名稱對照補代號(找不到就留空)
+async function fillCodes(rows) {
+  if (rows.every(r => r.code)) return rows;
+  try {
+    const all = await getJSON('https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL', HOUR);
+    const m = new Map(all.map(x => [String(x.Name || '').trim(), String(x.Code).trim()]));
+    return rows.map(r => (r.code ? r : Object.assign({}, r, m.has(r.name) ? { code: m.get(r.name) } : {})));
+  } catch (e) { return rows; }
+}
+const HOLD_SOURCES = [
+  { name: '玩股網', url: c => `https://www.wantgoo.com/stock/etf/${c}/constituent` },
+  { name: 'MoneyDJ', url: c => `https://www.moneydj.com/etf/x/basic/basic0007b.xdjhtm?etfid=${c}.tw` },
+  { name: 'MoneyDJ 手機版', url: c => `https://m.moneydj.com/a4.aspx?a=AC${c.toUpperCase()}` },
+  { name: 'Yahoo 股市', url: c => `https://tw.stock.yahoo.com/quote/${c.toUpperCase()}.TW/holding` }
+];
+const BROWSER_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+async function apiHoldings(code, debug) {
   if (!/^00\d{2,4}[A-Z]?$/.test(code)) return [200, { code, rows: [], note: '這不是 ETF' }];
   const hit = holdCache.get(code);
-  if (hit && Date.now() - hit.t < 6 * HOUR) return [200, hit.v];
-  const html = await throttled(async () => {
-    const r = await fetch(`https://www.wantgoo.com/stock/etf/${code.toLowerCase()}/constituent`, { headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15', 'accept-language': 'zh-TW,zh;q=0.9' }, signal: AbortSignal.timeout(15000) });
-    if (!r.ok) throw new Error('成分股來源回應 HTTP ' + r.status);
-    return r.text();
-  });
-  const rows = parseHoldings(html);
-  if (!rows.length) return [502, { error: '讀不到成分股表格(來源網站版面可能已改變)' }];
-  const dm = html.match(/(20\d{2})[\/-](\d{1,2})[\/-](\d{1,2})/);
-  const v = { code, rows, date: dm ? `${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}` : null, source: '玩股網' };
-  holdCache.set(code, { t: Date.now(), v });
-  return [200, v];
+  if (!debug && hit && Date.now() - hit.t < 6 * HOUR) return [200, hit.v];
+  const log = [];
+  for (const src of HOLD_SOURCES) {
+    try {
+      const { status, html } = await throttled(async () => {
+        const r = await fetch(src.url(code.toLowerCase()), { headers: { 'user-agent': BROWSER_UA, 'accept-language': 'zh-TW,zh;q=0.9', accept: 'text/html,application/xhtml+xml', referer: 'https://www.google.com/' }, signal: AbortSignal.timeout(15000) });
+        return { status: r.status, html: r.ok ? await r.text() : '' };
+      });
+      let rows = status === 200 ? parseHoldings(html) : [];
+      log.push({ source: src.name, status, bytes: html.length, rows: rows.length });
+      if (rows.length >= 3) {
+        rows = await fillCodes(rows);
+        const dm = html.match(/(20\d{2})[\/-](\d{1,2})[\/-](\d{1,2})/);
+        const v = { code, rows, date: dm ? `${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}` : null, source: src.name };
+        holdCache.set(code, { t: Date.now(), v });
+        return [200, debug ? Object.assign({ log }, v) : v];
+      }
+    } catch (e) { log.push({ source: src.name, error: String(e.message || e) }); }
+  }
+  const brief = log.map(l => `${l.source}:${l.error ? '連線失敗' : 'HTTP ' + l.status + (l.status === 200 ? '(讀不到表格)' : '')}`).join('、');
+  return [502, { error: '所有成分股來源都讀不到(' + brief + ')', log }];
 }
 
 // ETF 即時預估淨值與折溢價:證交所 MIS 的 all_etf.txt(欄位 a 代號 b 名稱 e 成交價 f 預估淨值 g 預估折溢價% h 前一日淨值 i 日期 j 時間)。
@@ -363,7 +393,7 @@ const server = http.createServer(async (req, res) => {
     if (['/api/stock', '/api/inst', '/api/quote', '/api/intraday', '/api/holdings', '/api/etfnav'].includes(u.pathname)) {
       const code = String(u.searchParams.get('code') || '').toUpperCase();
       if (!validCode(code)) return send(res, 400, { error: '股票代號格式不正確' });
-      const [status, body] = u.pathname === '/api/stock' ? await apiStock(code) : u.pathname === '/api/inst' ? await apiInst(code) : u.pathname === '/api/intraday' ? await apiIntraday(code, +u.searchParams.get('tf')) : u.pathname === '/api/holdings' ? await apiHoldings(code) : u.pathname === '/api/etfnav' ? await apiEtfNav(code) : await apiQuote(code, u.searchParams.get('raw') === '1');
+      const [status, body] = u.pathname === '/api/stock' ? await apiStock(code) : u.pathname === '/api/inst' ? await apiInst(code) : u.pathname === '/api/intraday' ? await apiIntraday(code, +u.searchParams.get('tf')) : u.pathname === '/api/holdings' ? await apiHoldings(code, u.searchParams.get('debug') === '1') : u.pathname === '/api/etfnav' ? await apiEtfNav(code) : await apiQuote(code, u.searchParams.get('raw') === '1');
       return send(res, status, body);
     }
     send(res, 404, { error: 'not found' });

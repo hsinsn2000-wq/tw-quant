@@ -19,7 +19,7 @@
   --up: #C82B21; --up-soft: #FBE8E6;
   --down: #0E7550; --down-soft: #E1F2EA;
   --warn: #8F5808; --warn-soft: #FAEFD9;
-  --c1: #B8820E; --c2: #2B6BD6; --c3: #8648C4; --c4: #0E9AA7; --tlr: #D6336C; --tls: #0CA678;
+  --c1: #B8820E; --c2: #2B6BD6; --c3: #8648C4; --c4: #0E9AA7; --tlr: #D6336C; --tls: #0CA678; --eqs: #E8590C; --eqb: #1971C2;
   --font-ui: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --font-num: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --r: 8px;
@@ -32,7 +32,7 @@
     --up: #F2675D; --up-soft: #3A1C1E;
     --down: #3DC08B; --down-soft: #12312A;
     --warn: #E2A94B; --warn-soft: #38290F;
-    --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --tlr: #FF8DB5; --tls: #3DDBB0;
+    --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --tlr: #FF8DB5; --tls: #3DDBB0; --eqs: #FFA94D; --eqb: #4DABF7;
     color-scheme: dark;
   }
 }
@@ -43,7 +43,7 @@
   --up: #F2675D; --up-soft: #3A1C1E;
   --down: #3DC08B; --down-soft: #12312A;
   --warn: #E2A94B; --warn-soft: #38290F;
-  --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --tlr: #FF8DB5; --tls: #3DDBB0;
+  --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --tlr: #FF8DB5; --tls: #3DDBB0; --eqs: #FFA94D; --eqb: #4DABF7;
   color-scheme: dark;
 }
 
@@ -175,7 +175,11 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 .pn .l-rsi { stroke: var(--accent); }
 .pn .l-dif { stroke: var(--c2); } .pn .l-dea { stroke: var(--c1); }
 .pn .l-k { stroke: var(--c2); } .pn .l-d { stroke: var(--c1); } .pn .l-j { stroke: var(--c3); stroke-width: 1.2; }
-.pn .l-st { stroke: var(--accent); stroke-width: 2; } .pn .l-bh { stroke: var(--muted); }
+.pn .l-st { stroke: var(--accent); stroke-width: 2; }
+.pn .l-eqs { stroke: var(--eqs); stroke-width: 2.8; } .pn .l-eqb { stroke: var(--eqb); stroke-width: 1.8; }
+.tg.lgS, .tg.lgB { font-weight: 700; } .tg.lgS { color: var(--eqs); border-color: var(--eqs); } .tg.lgB { color: var(--eqb); border-color: var(--eqb); }
+.tg.lgS i { background: var(--eqs); opacity: 1; height: 4px; width: 18px; } .tg.lgB i { background: var(--eqb); opacity: 1; height: 3px; width: 18px; }
+th.hs { color: var(--eqs); font-weight: 700; border-bottom: 2px solid var(--eqs); } th.hb { color: var(--eqb); font-weight: 700; border-bottom: 2px solid var(--eqb); } .pn .l-bh { stroke: var(--muted); }
 .pn .ddfill { fill: var(--down); opacity: .22; stroke: none; }
 .pn .lastl { stroke: var(--accent); stroke-dasharray: 2 3; stroke-width: 1; }
 .pn .tagbg { fill: var(--accent); } .pn .tagtx { fill: var(--on-accent); font: 600 10px var(--font-num); }
@@ -1276,7 +1280,7 @@ td.lab { font-family: var(--font-ui); }
     const trades = r.trades.slice(-8).reverse().map(t => `<tr><td>${bars[t.ei].d.slice(2)}</td><td>${fmt(t.ep)}</td><td>${t.open ? '持有中' : bars[t.xi].d.slice(2)}</td><td>${fmt(t.xp)}</td><td class="${cls(t.r)}">${pct(t.r)}</td></tr>`).join('');
     out.innerHTML = `
       <section class="sec"><h2>績效比較</h2>
-        <div class="tbl"><table><thead><tr><th>期間 ${r.dates[0]} 至 ${r.dates[r.dates.length - 1]}</th><th>策略</th><th>買進持有</th></tr></thead><tbody>
+        <div class="tbl"><table><thead><tr><th>期間 ${r.dates[0]} 至 ${r.dates[r.dates.length - 1]}</th><th class="hs">策略</th><th class="hb">買進持有</th></tr></thead><tbody>
           ${row('總報酬', pct(A.total), pct(B.total), cls(A.total), cls(B.total))}
           ${row('年化報酬', pct(A.cagr), pct(B.cagr), cls(A.cagr), cls(B.cagr))}
           ${row('最大回撤', pct(A.mdd, 1), pct(B.mdd, 1), 'down', 'down')}
@@ -1288,7 +1292,7 @@ td.lab { font-family: var(--font-ui); }
         <p class="note">年化報酬在回測期間不足半年時不計算。資料越短,結果越不可靠。</p>
       </section>
       <section class="sec"><h2>資金曲線(起點 = 1)</h2>
-        <div class="ctrl"><span class="tg on"><i class="cb" style="background:var(--accent);height:3px"></i>策略</span><span class="tg on"><i class="cb"></i>買進持有</span></div>
+        <div class="ctrl"><span class="tg on lgS"><i></i>策略</span><span class="tg on lgB"><i></i>買進持有</span></div>
         <div class="panels"><div class="chart" id="eqChart"></div></div></section>
       <section class="sec"><h2>最近交易</h2>
         ${trades ? `<div class="tbl"><table><thead><tr><th>進場</th><th>進價</th><th>出場</th><th>出價</th><th>報酬</th></tr></thead><tbody>${trades}</tbody></table></div>` : '<p class="note">這段期間沒有發生交易。</p>'}
@@ -1298,7 +1302,7 @@ td.lab { font-family: var(--font-ui); }
     const pad = (hi - lo) * 0.08 || 0.1, a = lo - pad, z = hi + pad;
     const p = panel({
       w: W, h: 190, n, min: a, max: z, ticks: niceTicks(a, z, 4), fmt: v => v.toFixed(2), dates: r.dates, label: '資金曲線圖',
-      layers: [ctx => `<line class="gl hot" x1="${ctx.padL}" x2="${ctx.right}" y1="${ctx.y(1).toFixed(1)}" y2="${ctx.y(1).toFixed(1)}"/>`, lineLayer(r.eqB, 0, n, 'l-bh'), lineLayer(r.eqS, 0, n, 'l-st')]
+      layers: [ctx => `<line class="gl hot" x1="${ctx.padL}" x2="${ctx.right}" y1="${ctx.y(1).toFixed(1)}" y2="${ctx.y(1).toFixed(1)}"/>`, lineLayer(r.eqB, 0, n, 'l-eqb'), lineLayer(r.eqS, 0, n, 'l-eqs')]
     });
     el.innerHTML = p.svg;
   }
@@ -1312,10 +1316,10 @@ td.lab { font-family: var(--font-ui); }
     if (H.err) return `<section class="sec"><h2>ETF 成分股與佔比</h2><div class="empty"><p style="margin:0">暫時讀不到成分股:${esc(H.err)}</p></div></section>`;
     if (!H.rows.length) return '';
     const mx = Math.max(...H.rows.map(r => r.w)), top10 = H.rows.slice(0, 10).reduce((s, r) => s + r.w, 0), tot = H.rows.reduce((s, r) => s + r.w, 0);
-    const body = H.rows.map((r, i) => `<tr><td>${i + 1}</td><td><button type="button" class="link" data-act="open" data-v="${esc(r.code)}">${esc(r.code)}</button> ${esc(r.name)}</td><td class="hw"><span class="hb" style="width:${(r.w / mx * 100).toFixed(1)}%"></span><b>${r.w.toFixed(2)}%</b></td></tr>`).join('');
+    const body = H.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.code ? `<button type="button" class="link" data-act="open" data-v="${esc(r.code)}">${esc(r.code)}</button> ` : ''}${esc(r.name)}</td><td class="hw"><span class="hb" style="width:${(r.w / mx * 100).toFixed(1)}%"></span><b>${r.w.toFixed(2)}%</b></td></tr>`).join('');
     return `<section class="sec"><h2>ETF 成分股與佔比</h2>
       <div class="grid"><div class="card stat"><div class="k">成分股數</div><div class="v">${H.rows.length}</div></div><div class="card stat"><div class="k">前 10 大合計</div><div class="v">${top10.toFixed(1)}%</div></div></div>
-      <div class="tbl" style="margin-top:10px"><table><thead><tr><th>#</th><th>成分股(點代號可查詢)</th><th>佔比</th></tr></thead><tbody>${body}</tbody></table></div>
+      <div class="tbl" style="margin-top:10px"><table><thead><tr><th>#</th><th>成分股(有代號的可點開查詢)</th><th>佔比</th></tr></thead><tbody>${body}</tbody></table></div>
       <p class="note">資料來源:${esc(H.source || '財經網站')}${H.date ? ',資料日期 ' + esc(H.date) : ''};列出比例合計 ${tot.toFixed(1)}%,其餘可能為現金或期貨部位。成分股會隨投信調整,實際以投信公告為準。</p></section>`;
   }
   async function loadNav() {
