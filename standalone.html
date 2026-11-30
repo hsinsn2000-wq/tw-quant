@@ -82,12 +82,20 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 }
 .btn { display: inline-flex; align-items: center; height: 40px; cursor: pointer; }
 .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 28px; }
+.chips { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 8px; min-height: 28px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.chips::-webkit-scrollbar { display: none; }
+.chips .chip { flex: none; white-space: nowrap; }
 .chip {
   border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
   padding: 2px 10px; font: 500 12px var(--font-num); color: var(--muted);
 }
 .chip:hover { color: var(--ink); border-color: var(--muted); }
+span.chip { display: inline-flex; align-items: center; padding: 0; overflow: hidden; }
+.chtg { flex: none; position: sticky; left: 0; z-index: 1; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 2px 10px; font: 600 12px var(--font-ui); white-space: nowrap; }
+.chbtn { border: 0; background: none; color: inherit; font: inherit; padding: 3px 4px 3px 10px; white-space: nowrap; }
+.chx { border: 0; background: none; color: var(--muted); font: 500 14px/1 var(--font-ui); padding: 3px 9px 3px 4px; opacity: .7; }
+.cpx { margin-left: 6px; font-weight: 600; }
+.chip.cur { border-color: var(--accent); color: var(--ink); }
 
 /* 個股標頭 */
 .hero { margin-top: 12px; }
@@ -605,7 +613,7 @@ td.lab { font-family: var(--font-ui); }
   function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
-  const CSV_KEY = 'twq:csv:', RECENT_KEY = 'twq:recent';
+  const CSV_KEY = 'twq:csv:', RECENT_KEY = 'twq:recent', HIDE_KEY = 'twq:chips:hide';
 
   /* ---------- 示範資料(模擬,非真實行情) ---------- */
   function demoData() {
@@ -725,11 +733,17 @@ td.lab { font-family: var(--font-ui); }
   };
   let CH = null;
 
+  // 查詢過的股票會一直留在頁面上方(最多 30 檔,位置固定不會跳動);附上最新價與漲跌幅,可用 × 移除
   function remember(code, name) {
     if (code === 'DEMO') return;
-    let r = lsGet(RECENT_KEY) || [];
-    r = [{ code, name }].concat(r.filter(x => x.code !== code)).slice(0, 6);
-    lsSet(RECENT_KEY, r);
+    const r = lsGet(RECENT_KEY) || [], b = S.data && S.code === code ? S.data.bars : null;
+    let px = null, chg = null;
+    if (b && b.length > 1) { px = b[b.length - 1].c; chg = (px / b[b.length - 2].c - 1) * 100; }
+    const i = r.findIndex(x => x.code === code);
+    if (i >= 0) r[i] = Object.assign({}, r[i], { name: name || r[i].name }, px != null ? { px, chg } : {});
+    else r.push({ code, name, px, chg });
+    lsSet(RECENT_KEY, r.slice(-30));
+    renderChips();
   }
 
   /* ---------- 盤中即時報價(僅獨立網站版) ---------- */
@@ -751,6 +765,7 @@ td.lab { font-family: var(--font-ui); }
       S.an = Q.analyze(bars); S.st = Q.stats(bars, { rf: 0.015 });
     }
     refreshHero();
+    if (S.data && S.code) remember(S.code, S.data.name);
     if (S.tab === 'overview' || S.tab === 'chart') renderBody();
   }
   function startLive(code, token) {
@@ -833,11 +848,17 @@ td.lab { font-family: var(--font-ui); }
 
   /* ---------- 畫面 ---------- */
   function renderChips() {
-    const r = lsGet(RECENT_KEY) || [];
+    const r = lsGet(RECENT_KEY) || [], hidden = !!lsGet(HIDE_KEY);
     let h = '';
+    if (r.length) h += `<button type="button" class="chtg" data-act="chiptg" aria-expanded="${!hidden}">${hidden ? `▸ 顯示查詢紀錄(${r.length})` : '▾ 隱藏'}</button>`;
+    if (hidden) { $('#chips').innerHTML = h; return; }
     if (API_BASE === null) h += `<button type="button" class="chip" data-act="open" data-v="DEMO">示範資料</button>`;
-    r.forEach(x => { h += `<button type="button" class="chip" data-act="open" data-v="${esc(x.code)}" title="${esc(x.name || '')}">${esc(x.code)}${x.name && x.name !== x.code ? ' ' + esc(x.name) : ''}</button>`; });
-    $('#chips').innerHTML = h;
+    r.forEach(x => {
+      const px = x.px != null ? `<b class="cpx ${cls(x.chg)}">${fmt(x.px)} ${x.chg > 0 ? '+' : ''}${fmt(x.chg || 0)}%</b>` : '';
+      h += `<span class="chip ${x.code === S.code ? 'cur' : ''}"><button type="button" class="chbtn" data-act="open" data-v="${esc(x.code)}" title="${esc(x.name || '')}">${esc(x.code)}${x.name && x.name !== x.code ? ' ' + esc(x.name) : ''}${px}</button><button type="button" class="chx" data-act="rm" data-v="${esc(x.code)}" aria-label="移除 ${esc(x.code)}">×</button></span>`;
+    });
+    const box = $('#chips'), sl = box.scrollLeft;
+    box.innerHTML = h; box.scrollLeft = sl;
   }
 
   function render() {
@@ -1507,6 +1528,8 @@ td.lab { font-family: var(--font-ui); }
     const t = ev.target.closest('[data-act]');
     if (!t) return;
     const a = t.dataset.act, v = t.dataset.v;
+    if (a === 'chiptg') { lsSet(HIDE_KEY, !lsGet(HIDE_KEY)); renderChips(); return; }
+    if (a === 'rm') { lsSet(RECENT_KEY, (lsGet(RECENT_KEY) || []).filter(x => x.code !== v)); renderChips(); return; }
     if (a === 'open') { closeSheet(); go(v); }
     else if (a === 'sig') openSheet(v);
     else if (a === 'sheetx') closeSheet();
