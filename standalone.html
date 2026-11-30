@@ -150,7 +150,7 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 .tg.on { color: var(--ink); border-color: var(--muted); }
 .tg i { width: 14px; height: 3px; border-radius: 2px; background: var(--muted); opacity: .4; }
 .tg.on i { opacity: 1; }
-.tg .c1 { background: var(--c1); } .tg .c2 { background: var(--c2); } .tg .c3 { background: var(--c3); } .tg .c4 { background: var(--c4); } .tg .cb { background: var(--muted); }
+.tg .c1 { background: var(--c1); } .tg .c2 { background: var(--c2); } .tg .c3 { background: var(--c3); } .tg .c4 { background: var(--c4); } .tg .cr { background: var(--accent); } .tg .ck { background: var(--c1); } .tg .cm { background: var(--c2); } .tg .cb { background: var(--muted); }
 .ro { font: 12px/1.6 var(--font-num); color: var(--muted); min-height: 3.2em; margin-bottom: 4px; }
 .ro b { color: var(--ink); font-weight: 600; }
 .panels { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 0; }
@@ -667,7 +667,7 @@ td.lab { font-family: var(--font-ui); }
   /* ---------- 狀態 ---------- */
   const S = {
     code: null, data: null, an: null, st: null, status: 'idle', err: '', token: 0, live: null,
-    tab: 'overview', range: 122, off: 0, ctype: 'k', tf: 'D', intra: null, ov: { ma5: true, ma10: true, ma20: true, ma60: false, bb: false },
+    tab: 'overview', range: 122, off: 0, ctype: 'k', tf: 'D', intra: null, ov: { ma5: true, ma10: true, ma20: true, ma60: false, bb: false, rsi: true, kdj: true, macd: true },
     bt: { strat: 'sma', fast: 5, slow: 20, lo: 30, hi: 70, n: 9, kmax: 100, fee: 0.1425, tax: 0.3 }
   };
   let CH = null;
@@ -956,7 +956,7 @@ td.lab { font-family: var(--font-ui); }
         ${API_BASE !== null ? `<div class="seg" role="group" aria-label="K線週期">${[['D', '日'], ['30', '30分'], ['15', '15分'], ['5', '5分'], ['1', '1分']].map(([v, t]) => `<button type="button" class="${S.tf === v ? 'on' : ''}" data-act="tf" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         ${S.tf === 'D' ? `<div class="seg" role="group" aria-label="期間">${rg.map(([v, t]) => `<button type="button" class="${S.range === v ? 'on' : ''}" data-act="range" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         <div class="seg" role="group" aria-label="圖形">${[['k', 'K線'], ['l', '折線']].map(([v, t]) => `<button type="button" class="${S.ctype === v ? 'on' : ''}" data-act="ctype" data-v="${v}">${t}</button>`).join('')}</div>
-        ${tg('ma5', 'MA5', 'c1')}${tg('ma10', 'MA10', 'c4')}${tg('ma20', 'MA20', 'c2')}${tg('ma60', 'MA60', 'c3')}${tg('bb', '布林', 'cb')}
+        ${tg('ma5', 'MA5', 'c1')}${tg('ma10', 'MA10', 'c4')}${tg('ma20', 'MA20', 'c2')}${tg('ma60', 'MA60', 'c3')}${tg('bb', '布林', 'cb')}${tg('rsi', 'RSI', 'cr')}${tg('kdj', 'KDJ', 'ck')}${tg('macd', 'MACD', 'cm')}
       </div>
       ${S.tf !== 'D' ? `<p class="note" id="intraMsg" role="status">${S.intra && S.intra.tf === S.tf && S.intra.err ? '分鐘資料載入失敗:' + esc(S.intra.err) : S.intra && S.intra.tf === S.tf && S.intra.bars ? '分鐘 K 資料來自 Yahoo 財經,可能延遲數分鐘;共 ' + S.intra.bars.length + ' 根。' : '載入分鐘資料中…'}</p>` : ''}
       <div class="ro" id="ro"></div>
@@ -1007,13 +1007,14 @@ td.lab { font-family: var(--font-ui); }
       const lc = bars[N - 1].c, yy = ctx.y(lc);
       return `<line class="lastl" x1="${ctx.padL}" x2="${ctx.right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/><rect class="tagbg" x="${ctx.right + 2}" y="${(yy - 7).toFixed(1)}" width="46" height="14" rx="2"/><text class="tagtx" x="${ctx.right + 6}" y="${(yy + 3.5).toFixed(1)}">${axPrice(lc)}</text>`;
     });
+    const lastP = S.ov.macd ? 'macd' : S.ov.kdj ? 'kdj' : S.ov.rsi ? 'rsi' : 'vol', dateArr = bars.slice(s).map(b => b.d), dts = k => (lastP === k ? { dates: dateArr, dfmt } : {});
     const pPrice = panel({ w: W, h: 230, n, min: lo, max: hi, ticks: niceTicks(lo, hi, 4), fmt: axPrice, layers: L, label: '價格走勢圖' });
 
     // 成交量
     let vmax = 0; for (let k = 0; k < n; k++) vmax = Math.max(vmax, bars[s + k].v);
     vmax = vmax || 1;
     const pVol = panel({
-      w: W, h: 64, n, min: 0, max: vmax * 1.08, ticks: [vmax * 0.9], fmt: axVol, title: '成交量(張)', label: '成交量圖',
+      w: W, h: 64, n, min: 0, max: vmax * 1.08, ticks: [vmax * 0.9], fmt: axVol, title: '成交量(張)', label: '成交量圖', ...dts('vol'),
       layers: [ctx => {
         const bw = Math.max(1, ctx.slot * 0.7); let o = '';
         for (let k = 0; k < n; k++) {
@@ -1026,7 +1027,7 @@ td.lab { font-family: var(--font-ui); }
 
     // RSI
     const pRsi = panel({
-      w: W, h: 84, n, min: 0, max: 100, ticks: [30, 50, 70], fmt: v => String(v), title: 'RSI(14)', label: 'RSI 圖',
+      w: W, h: 84, n, min: 0, max: 100, ticks: [30, 50, 70], fmt: v => String(v), title: 'RSI(14)', label: 'RSI 圖', ...dts('rsi'),
       layers: [ctx => `<line class="gl hot" x1="${ctx.padL}" x2="${ctx.right}" y1="${ctx.y(70).toFixed(1)}" y2="${ctx.y(70).toFixed(1)}"/><line class="gl hot" x1="${ctx.padL}" x2="${ctx.right}" y1="${ctx.y(30).toFixed(1)}" y2="${ctx.y(30).toFixed(1)}"/>`, lineLayer(an.rsi, s, n, 'l-rsi')]
     });
 
@@ -1034,7 +1035,7 @@ td.lab { font-family: var(--font-ui); }
     const [j1, j2] = rangeOf([an.k, an.d, an.j], s, n);
     const kLo = Math.min(0, j1), kHi = Math.max(100, j2);
     const pKdj = panel({
-      w: W, h: 96, n, min: kLo - 4, max: kHi + 4, ticks: [20, 50, 80], fmt: v => String(v), title: 'KDJ(9,3,3)', label: 'KDJ 圖',
+      w: W, h: 96, n, min: kLo - 4, max: kHi + 4, ticks: [20, 50, 80], fmt: v => String(v), title: 'KDJ(9,3,3)', label: 'KDJ 圖', ...dts('kdj'),
       layers: [ctx => `<line class="gl hot" x1="${ctx.padL}" x2="${ctx.right}" y1="${ctx.y(80).toFixed(1)}" y2="${ctx.y(80).toFixed(1)}"/><line class="gl hot" x1="${ctx.padL}" x2="${ctx.right}" y1="${ctx.y(20).toFixed(1)}" y2="${ctx.y(20).toFixed(1)}"/>`,
         lineLayer(an.j, s, n, 'l-j'), lineLayer(an.d, s, n, 'l-d'), lineLayer(an.k, s, n, 'l-k')]
     });
@@ -1043,7 +1044,7 @@ td.lab { font-family: var(--font-ui); }
     const [m1, m2] = rangeOf([an.dif, an.dea, an.hist], s, n);
     const mm = Math.max(Math.abs(m1), Math.abs(m2), 1e-6) * 1.15;
     const pMacd = panel({
-      w: W, h: 112, n, min: -mm, max: mm, ticks: niceTicks(-mm, mm, 2), fmt: v => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2)), title: 'MACD(12,26,9)', dfmt, dates: bars.slice(s).map(b => b.d), label: 'MACD 圖',
+      w: W, h: 112, n, min: -mm, max: mm, ticks: niceTicks(-mm, mm, 2), fmt: v => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2)), title: 'MACD(12,26,9)', label: 'MACD 圖', ...dts('macd'),
       layers: [ctx => `<line class="zl" x1="${ctx.padL}" x2="${ctx.right}" y1="${ctx.y(0).toFixed(1)}" y2="${ctx.y(0).toFixed(1)}"/>`,
         ctx => {
           const bw = Math.max(1, ctx.slot * 0.62), y0 = ctx.y(0); let o = '';
@@ -1056,7 +1057,7 @@ td.lab { font-family: var(--font-ui); }
         }, lineLayer(an.dif, s, n, 'l-dif'), lineLayer(an.dea, s, n, 'l-dea')]
     });
 
-    el.innerHTML = pPrice.svg + pVol.svg + pRsi.svg + pKdj.svg + pMacd.svg;
+    el.innerHTML = pPrice.svg + pVol.svg + (S.ov.rsi ? pRsi.svg : '') + (S.ov.kdj ? pKdj.svg : '') + (S.ov.macd ? pMacd.svg : '');
     CH = { N, start: s, n, x: pPrice.x, slot: pPrice.slot, padL: pPrice.padL };
 
     const ro = $('#ro');
