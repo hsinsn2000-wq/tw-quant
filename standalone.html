@@ -867,7 +867,7 @@ td.lab { font-family: var(--font-ui); }
     CH = null;
     if (S.status === 'loading') { m.innerHTML = `<p class="state">查詢 ${esc(S.code)} 中,第一次查詢需要幾秒鐘…</p>`; return; }
     if (S.status === 'error' || S.status === 'notfound') {
-      m.innerHTML = `<section class="sec"><div class="empty"><h2>${S.status === 'notfound' ? '找不到這個代號' : '查詢失敗'}</h2><p>${esc(S.err)}</p></div></section>`;
+      m.innerHTML = `<section class="sec"><div class="empty"><h2>${S.status === 'notfound' ? '找不到這個代號' : '查詢失敗'}</h2><p>${esc(S.err)}</p>${S.status === 'error' ? '<p><button type="button" class="link" data-act="open" data-v="' + esc(S.code) + '">重新查詢</button></p>' : ''}</div></section>`;
       return;
     }
     if (S.status === 'missing') { m.innerHTML = missingHtml(); return; }

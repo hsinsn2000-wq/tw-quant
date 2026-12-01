@@ -21,13 +21,21 @@ function throttled(fn) {
 async function getJSON(url, ttl) {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.t < ttl) return hit.v;
-  const v = await throttled(async () => {
-    const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-    if (!r.ok) throw new Error('上游回應 HTTP ' + r.status);
-    return r.json();
-  });
-  cache.set(url, { t: Date.now(), v });
-  return v;
+  // 最多試 2 次(逾時 20 秒);仍失敗時,若有舊快取就先給舊的,不要讓整個查詢掛掉
+  let lastErr;
+  for (let k = 0; k < 2; k++) {
+    try {
+      const v = await throttled(async () => {
+        const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+        if (!r.ok) throw new Error('上游回應 HTTP ' + r.status);
+        return r.json();
+      });
+      cache.set(url, { t: Date.now(), v });
+      return v;
+    } catch (e) { lastErr = e; if (k === 0) await new Promise(r => setTimeout(r, 1500)); }
+  }
+  if (hit) return hit.v;
+  throw lastErr;
 }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
@@ -403,7 +411,8 @@ const server = http.createServer(async (req, res) => {
     }
     send(res, 404, { error: 'not found' });
   } catch (e) {
-    send(res, 502, { error: '讀取交易所資料失敗:' + e.message });
+    const msg = /timeout|aborted/i.test(String(e.message)) ? '證交所回應逾時(它有時會變慢,或暫時限制連線),請等 1 到 2 分鐘再按一次查詢' : e.message;
+    send(res, 502, { error: '讀取交易所資料失敗:' + msg });
   }
 });
 
