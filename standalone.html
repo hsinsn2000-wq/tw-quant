@@ -19,7 +19,7 @@
   --up: #C82B21; --up-soft: #FBE8E6;
   --down: #0E7550; --down-soft: #E1F2EA;
   --warn: #8F5808; --warn-soft: #FAEFD9;
-  --c1: #B8820E; --c2: #2B6BD6; --c3: #8648C4; --c4: #0E9AA7; --tlr: #D6336C; --tls: #0CA678; --eqs: #E8590C; --eqb: #1971C2;
+  --c1: #B8820E; --c2: #2B6BD6; --c3: #8648C4; --c4: #0E9AA7; --m5: #E09F00; --m10: #0891B2; --m20: #D6249F; --m60: #1F2937; --tlr: #D6336C; --tls: #0CA678; --eqs: #E8590C; --eqb: #1971C2;
   --font-ui: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --font-num: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --r: 8px;
@@ -32,7 +32,7 @@
     --up: #F2675D; --up-soft: #3A1C1E;
     --down: #3DC08B; --down-soft: #12312A;
     --warn: #E2A94B; --warn-soft: #38290F;
-    --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --tlr: #FF8DB5; --tls: #3DDBB0; --eqs: #FFA94D; --eqb: #4DABF7;
+    --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --m5: #FFE066; --m10: #22D3EE; --m20: #FF66E0; --m60: #FFFFFF; --tlr: #FF8DB5; --tls: #3DDBB0; --eqs: #FFA94D; --eqb: #4DABF7;
     color-scheme: dark;
   }
 }
@@ -43,7 +43,7 @@
   --up: #F2675D; --up-soft: #3A1C1E;
   --down: #3DC08B; --down-soft: #12312A;
   --warn: #E2A94B; --warn-soft: #38290F;
-  --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --tlr: #FF8DB5; --tls: #3DDBB0; --eqs: #FFA94D; --eqb: #4DABF7;
+  --c1: #E3B04A; --c2: #6FA6FF; --c3: #B68AEA; --c4: #4FD1D9; --m5: #FFE066; --m10: #22D3EE; --m20: #FF66E0; --m60: #FFFFFF; --tlr: #FF8DB5; --tls: #3DDBB0; --eqs: #FFA94D; --eqb: #4DABF7;
   color-scheme: dark;
 }
 
@@ -158,7 +158,7 @@ span.chip { display: inline-flex; align-items: center; padding: 0; overflow: hid
 .tg.on { color: var(--ink); border-color: var(--muted); }
 .tg i { width: 14px; height: 3px; border-radius: 2px; background: var(--muted); opacity: .4; }
 .tg.on i { opacity: 1; }
-.tg .c1 { background: var(--c1); } .tg .c2 { background: var(--c2); } .tg .c3 { background: var(--c3); } .tg .c4 { background: var(--c4); } .tg .ct { background: linear-gradient(90deg, var(--tlr) 50%, var(--tls) 50%); } .tg .cr { background: var(--accent); } .tg .ck { background: var(--c1); } .tg .cm { background: var(--c2); } .tg .cb { background: var(--muted); }
+.tg .c1 { background: var(--c1); } .tg .c2 { background: var(--c2); } .tg .c3 { background: var(--c3); } .tg .c4 { background: var(--c4); } .tg .m5 { background: var(--m5); } .tg .m10 { background: var(--m10); } .tg .m20 { background: var(--m20); } .tg .m60 { background: var(--m60); } .tg .ct { background: linear-gradient(90deg, var(--tlr) 50%, var(--tls) 50%); } .tg .cr { background: var(--accent); } .tg .ck { background: var(--c1); } .tg .cm { background: var(--c2); } .tg .cb { background: var(--muted); }
 .ro { font: 12px/1.6 var(--font-num); color: var(--muted); min-height: 3.2em; margin-bottom: 4px; }
 .ro b { color: var(--ink); font-weight: 600; }
 .panels { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 0; }
@@ -176,7 +176,7 @@ span.chip { display: inline-flex; align-items: center; padding: 0; overflow: hid
 .pn .tl { stroke-width: 1.8; stroke-dasharray: 7 4; fill: none; } .pn .tl-d { stroke: var(--tlr); } .pn .tl-u { stroke: var(--tls); }
 .pn .tldot { stroke: none; } .pn .tldot.tl-d { fill: var(--tlr); } .pn .tldot.tl-u { fill: var(--tls); }
 .pn .tltx { font: 700 10px var(--font-num); stroke: none; } .pn .tltx.tl-d { fill: var(--tlr); } .pn .tltx.tl-u { fill: var(--tls); }
-.pn .l-ma5 { stroke: var(--c1); } .pn .l-ma10 { stroke: var(--c4); } .pn .l-ma20 { stroke: var(--c2); } .pn .l-ma60 { stroke: var(--c3); }
+.pn .l-ma5 { stroke: var(--m5); stroke-width: 1.8; } .pn .l-ma10 { stroke: var(--m10); stroke-width: 1.8; } .pn .l-ma20 { stroke: var(--m20); stroke-width: 2; } .pn .l-ma60 { stroke: var(--m60); stroke-width: 2.2; }
 .pn .l-px { stroke: var(--ink); }
 .pn .l-bb { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .pn .bbfill { fill: var(--accent); opacity: .08; stroke: none; }
@@ -1039,7 +1039,7 @@ td.lab { font-family: var(--font-ui); }
         ${API_BASE !== null ? `<div class="seg" role="group" aria-label="K線週期">${[['D', '日'], ['30', '30分'], ['15', '15分'], ['5', '5分'], ['1', '1分']].map(([v, t]) => `<button type="button" class="${S.tf === v ? 'on' : ''}" data-act="tf" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         ${S.tf === 'D' ? `<div class="seg" role="group" aria-label="期間">${rg.map(([v, t]) => `<button type="button" class="${S.range === v ? 'on' : ''}" data-act="range" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         <div class="seg" role="group" aria-label="圖形">${[['k', 'K線'], ['l', '折線']].map(([v, t]) => `<button type="button" class="${S.ctype === v ? 'on' : ''}" data-act="ctype" data-v="${v}">${t}</button>`).join('')}</div>
-        ${tg('ma5', 'MA5', 'c1')}${tg('ma10', 'MA10', 'c4')}${tg('ma20', 'MA20', 'c2')}${tg('ma60', 'MA60', 'c3')}${tg('bb', '布林', 'cb')}${tg('tl', '趨勢線', 'ct')}${tg('rsi', 'RSI', 'cr')}${tg('kdj', 'KDJ', 'ck')}${tg('macd', 'MACD', 'cm')}
+        ${tg('ma5', 'MA5', 'm5')}${tg('ma10', 'MA10', 'm10')}${tg('ma20', 'MA20', 'm20')}${tg('ma60', 'MA60', 'm60')}${tg('bb', '布林', 'cb')}${tg('tl', '趨勢線', 'ct')}${tg('rsi', 'RSI', 'cr')}${tg('kdj', 'KDJ', 'ck')}${tg('macd', 'MACD', 'cm')}
       </div>
       ${S.tf !== 'D' ? `<p class="note" id="intraMsg" role="status">${S.intra && S.intra.tf === S.tf && S.intra.err ? '分鐘資料載入失敗:' + esc(S.intra.err) : S.intra && S.intra.tf === S.tf && S.intra.bars ? '分鐘 K 資料來自 Yahoo 財經,可能延遲數分鐘;共 ' + S.intra.bars.length + ' 根。' : '載入分鐘資料中…'}</p>` : ''}
       <div class="ro" id="ro"></div>
@@ -1167,7 +1167,7 @@ td.lab { font-family: var(--font-ui); }
       const b = bars[i], p = bars[i - 1], chg = p ? b.c - p.c : 0;
       const v = (x, d) => (x == null ? '–' : fmt(x, d === undefined ? 2 : d));
       ro.innerHTML = `<b>${b.d}</b> 開 ${fmt(b.o)} 高 ${fmt(b.h)} 低 ${fmt(b.l)} 收 <b class="${cls(chg)}">${fmt(b.c)}</b> 量 ${fmtLots(b.v)} 張<br>` +
-        `<span style="color:var(--c1)">MA5</span> ${v(an.ma5[i])} <span style="color:var(--c4)">MA10</span> ${v(an.ma10[i])} <span style="color:var(--c2)">MA20</span> ${v(an.ma20[i])} <span style="color:var(--c3)">MA60</span> ${v(an.ma60[i])} · RSI ${v(an.rsi[i], 1)}<br>` +
+        `<span style="color:var(--m5);font-weight:700">MA5</span> ${v(an.ma5[i])} <span style="color:var(--m10);font-weight:700">MA10</span> ${v(an.ma10[i])} <span style="color:var(--m20);font-weight:700">MA20</span> ${v(an.ma20[i])} <span style="color:var(--m60);font-weight:700">MA60</span> ${v(an.ma60[i])} · RSI ${v(an.rsi[i], 1)}<br>` +
         `KDJ ${v(an.k[i], 1)}/${v(an.d[i], 1)}/${v(an.j[i], 1)} · MACD ${v(an.dif[i])}/${v(an.dea[i])}`;
     };
     const setCursor = k => {
@@ -1509,7 +1509,7 @@ td.lab { font-family: var(--font-ui); }
         for (let k = 0; k < n; k++) { const b = bars[s + k], y0 = ctx.y(b.v); o += `<rect class="vb ${b.c >= b.o ? 'k-up' : 'k-dn'}" x="${(ctx.x(k) - bw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, ctx.bottom - y0).toFixed(1)}"/>`; }
         return o;
       }] });
-      ro = i => `<span style="color:var(--c1)">MA5</span> ${v2(an.ma5[i])} <span style="color:var(--c4)">MA10</span> ${v2(an.ma10[i])} <span style="color:var(--c2)">MA20</span> ${v2(an.ma20[i])} <span style="color:var(--c3)">MA60</span> ${v2(an.ma60[i])} · 量 ${fmtLots(bars[i].v)} 張`;
+      ro = i => `<span style="color:var(--m5);font-weight:700">MA5</span> ${v2(an.ma5[i])} <span style="color:var(--m10);font-weight:700">MA10</span> ${v2(an.ma10[i])} <span style="color:var(--m20);font-weight:700">MA20</span> ${v2(an.ma20[i])} <span style="color:var(--m60);font-weight:700">MA60</span> ${v2(an.ma60[i])} · 量 ${fmtLots(bars[i].v)} 張`;
     }
     box.innerHTML = pPrice.svg + pInd.svg;
     const roEl = document.getElementById('shRo');
