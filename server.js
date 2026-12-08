@@ -28,7 +28,9 @@ async function getJSON(url, ttl) {
       const v = await throttled(async () => {
         const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
         if (!r.ok) throw new Error('上游回應 HTTP ' + r.status);
-        return r.json();
+        const txt = await r.text();
+        if (/^\s*</.test(txt)) throw new Error('交易所回傳的是網頁而不是資料(可能在維護,或暫時限制連線)');
+        return JSON.parse(txt);
       });
       cache.set(url, { t: Date.now(), v });
       return v;
@@ -106,7 +108,9 @@ async function tpexMonth(code, { y, m }) {
     const r = parseTpexDay(await getJSON(`https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code=${code}&date=${y}/${mm}/01&response=json`, ttl));
     if (r.bars.length) return r;
   } catch (e) { /* 改試舊版端點 */ }
-  return parseTpexDay(await getJSON(`https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_info/st43_result.php?l=zh-tw&d=${y - 1911}/${mm}&stkno=${code}`, ttl));
+  try {
+    return parseTpexDay(await getJSON(`https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_info/st43_result.php?l=zh-tw&d=${y - 1911}/${mm}&stkno=${code}`, ttl));
+  } catch (e) { return { bars: [] }; } // 舊版端點已可能下架(回傳網頁),視為這個月沒資料,不要讓整個查詢失敗
 }
 
 const marketCache = new Map();
@@ -180,7 +184,7 @@ const validCode = c => /^[0-9]{4,6}[A-Z]?$/.test(c);
 
 async function apiStock(code) {
   const market = await detectMarket(code);
-  if (!market) return [404, { error: `找不到代號 ${code}。請確認是上市或上櫃的股票/ETF 代號。` }];
+  if (!market) return [404, { error: `找不到代號 ${code}。只支援上市與上櫃的股票/ETF;興櫃、剛掛牌或已下市的查不到,也請確認代號是否打對。` }];
   const bars = [];
   let name = null;
   for (const mo of monthsBack(14)) {
